@@ -109,6 +109,10 @@ tr.grp td{background:var(--cell);font-weight:800;padding-top:10px}
 .dgs input{text-align:center;font-weight:800;font-size:22px;padding:0;min-height:52px;border-color:var(--ink)}
 .dgs input:placeholder-shown{border-style:dashed;border-color:var(--line)}
 .dgs input::placeholder{color:var(--mute);font-weight:500}
+.dobrow{display:flex;gap:8px;position:relative}
+.dobrow #dobTxt{letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.cal{flex:none;width:48px;min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--cell);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+#dobPick{position:absolute;right:0;bottom:0;width:48px;height:46px;opacity:0;pointer-events:none}
 .opts{display:flex;flex-wrap:wrap;gap:6px}
 .opts button{font:700 15px Rubik,sans-serif;min-height:42px;min-width:46px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--cell);color:var(--ink);cursor:pointer}
 .opts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -143,7 +147,11 @@ tr.grp td{background:var(--cell);font-weight:800;padding-top:10px}
    </div>
    <div class="f" style="max-width:140px"><label for="letter">Letter</label><select id="letter"></select></div>
    <div id="gDobWrap">
-    <div class="f"><label for="dob">Birth date (optional)</label><input id="dob" type="date" min="1968-01-01" value="1995-06-21"><div class="hint">Singapore-born since 1968: fills digits 1–2 and picks S or T. <a href="#" id="dobClear">Clear</a></div></div>
+    <div class="f"><label for="dobTxt">Birth date (optional), DD/MM/YYYY</label>
+     <div class="dobrow"><input id="dobTxt" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" autocomplete="off" aria-describedby="dobHint"><button type="button" class="cal" id="dobCal" aria-label="Pick a date from a calendar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button><input id="dobPick" type="date" min="1968-01-01" tabindex="-1" aria-hidden="true"></div>
+     <input id="dob" type="hidden" value="1995-06-21">
+     <div class="err" id="dobErr" role="status" style="min-height:0"></div>
+     <div class="hint" id="dobHint">Format: DD/MM/YYYY, e.g. 21/06/1995. Singapore-born since 1968: fills digits 1–2 and picks S or T. <a href="#" id="dobClear">Clear</a></div></div>
     <div class="f" id="birthsWrap"><label for="births">Babies registered that year</label><input id="births" type="number" min="10" max="99" value="40"><div class="hint">In thousands. A rough guess, only used to mark the likeliest match.</div></div>
    </div>
    <div class="err" id="err" role="status"></div>
@@ -527,13 +535,29 @@ const box=i=>$("gd"+i);
 const getPat=()=>Array.from({length:7},(_,i)=>box(i).value||"?").join("");
 function setPat(p){[...p].forEach((c,i)=>{box(i).value=/\d/.test(c)?c:"";box(i).dataset.prev=box(i).value})}
 let dobNote=false;
+const isoToDmy=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?`${v.slice(8,10)}/${v.slice(5,7)}/${v.slice(0,4)}`:"";
+function setDob(v){$("dob").value=v;$("dobPick").value=v;$("dobTxt").value=isoToDmy(v);$("dobErr").textContent=""}
+function setDobIso(v){$("dob").value=v;$("dobPick").value=v;$("dob").dispatchEvent(new Event("input"))}
+$("dobTxt").addEventListener("input",e=>{
+ const raw=e.target.value,ds=raw.replace(/\D/g,"").slice(0,8);
+ const deleting=e.inputType&&e.inputType.startsWith("delete");
+ let t=ds.slice(0,2);if(ds.length>2||(!deleting&&ds.length===2))t+="/";t+=ds.slice(2,4);if(ds.length>4||(!deleting&&ds.length===4))t+="/";t+=ds.slice(4);
+ e.target.value=t;$("dobErr").textContent="";
+ if(ds.length===8){const iso=`${ds.slice(4)}-${ds.slice(2,4)}-${ds.slice(0,2)}`,dt=new Date(iso+"T00:00");
+  if(isNaN(dt)||isoToDmy(dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0"))!==t){$("dobErr").textContent=`${t} isn't a real date.`;if($("dob").value)setDobIso("");return}
+  setDobIso(iso)}
+ else if($("dob").value)setDobIso("");
+});
+$("dobTxt").addEventListener("blur",()=>{const n=$("dobTxt").value.replace(/\D/g,"").length;if(n&&n<8)$("dobErr").textContent="Finish the date as DD/MM/YYYY."});
+$("dobCal").addEventListener("click",()=>{const pk=$("dobPick");pk.value=$("dob").value;try{pk.showPicker()}catch{$("dobTxt").focus()}});
+$("dobPick").addEventListener("change",()=>{const v=$("dobPick").value;if(!v)return;$("dobTxt").value=isoToDmy(v);$("dobErr").textContent="";setDobIso(v)});
 const syncPrev=()=>{for(let i=0;i<7;i++)box(i).dataset.prev=box(i).value};
 $("gBoxes").addEventListener("input",e=>{const el=e.target,i=+el.dataset.i;const ds=el.value.replace(/\D/g,""),prev=el.dataset.prev||"";
  const pasted=e.inputType==="insertFromPaste"||ds.length>2||(ds.length>1&&!prev);
  if(pasted){[...ds].slice(0,7-i).forEach((c,j)=>box(i+j).value=c);box(Math.min(6,i+ds.length)).focus()}
  else{let v=ds;if(ds.length>1){const typed=e.data&&/\d/.test(e.data)?e.data.replace(/\D/g,"").slice(-1):"";v=typed||(ds[0]===prev?ds.slice(-1):ds[0])}
   el.value=v;if(v&&i<6)box(i+1).focus()}
- if(i<2&&$("dob").value){const yy=$("dob").value.slice(2,4);if(box(0).value+box(1).value!==yy){$("dob").value="";dobNote=true}}
+ if(i<2&&$("dob").value){const yy=$("dob").value.slice(2,4);if(box(0).value+box(1).value!==yy){setDob("");dobNote=true}}
  syncPrev();sel=null;run()});
 $("gBoxes").addEventListener("keydown",e=>{const i=+e.target.dataset.i;
  if(e.key==="Backspace"&&!e.target.value&&i>0){e.preventDefault();box(i-1).value="";box(i-1).dataset.prev="";box(i-1).focus();sel=null;run()}
@@ -548,13 +572,13 @@ function drawType(){
  $("gDobWrap").hidden=!(gP==="S"||gP==="T");
 }
 $("gType").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;gP=b.dataset.v;
- if(gP!=="S"&&gP!=="T")$("dob").value="";else if($("dob").value){const y=+$("dob").value.slice(0,4);if(prefixForYear(y)&&prefixForYear(y)!==gP)$("dob").value=""}
+ if(gP!=="S"&&gP!=="T")setDob("");else if($("dob").value){const y=+$("dob").value.slice(0,4);if(prefixForYear(y)&&prefixForYear(y)!==gP)setDob("")}
  setLetters();drawType();sel=null;run()});
 $("preG").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;let x=PRE_G[b.dataset.i];
  if(b.dataset.i==="r"){const r=generate("any");const k=1+rint(4);const pos=new Set();while(pos.size<k)pos.add(rint(7));
   x={p:r.p,pat:[...r.d].map((c,i)=>pos.has(i)?"?":c).join(""),L:r.nric[8],dob:""}}
- gP=x.p;setPat(x.pat);$("dob").value=x.dob;setLetters(x.L);drawType();sel=null;run()});
-$("dobClear").addEventListener("click",e=>{e.preventDefault();$("dob").value="";sel=null;run()});
+ gP=x.p;setPat(x.pat);setDob(x.dob);setLetters(x.L);drawType();sel=null;run()});
+$("dobClear").addEventListener("click",e=>{e.preventDefault();setDob("");sel=null;run()});
 $("dob").addEventListener("input",()=>{const y=+$("dob").value.slice(0,4);const w=prefixForYear(y);if(w&&w!==gP){gP=w;setLetters();drawType()}
  if(w&&y<=new Date().getFullYear()){const yy=String(y%100).padStart(2,"0");box(0).value=yy[0];box(1).value=yy[1];box(0).dataset.prev=yy[0];box(1).dataset.prev=yy[1]}});
 let sel=null,state=null;
@@ -587,7 +611,7 @@ function drawWork(){
 $("board").addEventListener("click",e=>{const b=e.target.closest(".c");if(!b)return;sel=+b.dataset.n;
  for(const c of $("board").children)c.classList.toggle("s",+c.dataset.n===sel);drawWork()});
 for(const id of["dob","letter","births"])$(id).addEventListener("input",()=>{sel=null;run()});
-setLetters("F");drawType();setPat("95??418");
+setLetters("F");drawType();setPat("95??418");setDob("1995-06-21");
 
 const TRIES=["S1234567D","t0000001e","G1234567X","M1234567K","S1234567X","SO000000J","1234567D","S123456D"];
 $("tries").innerHTML=TRIES.map(x=>`<button data-v="${x}">${x}</button>`).join("");

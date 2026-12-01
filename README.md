@@ -1,5 +1,10 @@
 # NRIC Guesser
 
+[![CI](https://github.com/kyroskoh/nric-guesser/actions/workflows/ci.yml/badge.svg)](https://github.com/kyroskoh/nric-guesser/actions/workflows/ci.yml)
+[![Deploy](https://github.com/kyroskoh/nric-guesser/actions/workflows/deploy.yml/badge.svg)](https://github.com/kyroskoh/nric-guesser/actions/workflows/deploy.yml)
+
+**Live app: https://kyroskoh.github.io/nric-guesser/**
+
 A single-page web app that shows how little a masked Singapore NRIC or FIN (like `S****418F`) actually hides.
 
 The last letter of every NRIC/FIN is a checksum. It rules out 10 of every 11 guesses. For citizens born in Singapore since 1968, the first two digits are also the birth year. Together, these narrow 10,000 possibilities down to about 9.
@@ -51,6 +56,11 @@ npm run build   # rebuild index.html after editing src/
 ```
 
 No dependencies. Needs Node 19 or later for the tests.
+
+## CI/CD
+
+- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request. It runs the test cases, rebuilds `index.html`, and fails if the committed `index.html` doesn't match `src/`.
+- **Deploy** (`.github/workflows/deploy.yml`) runs on every push to `main`. It tests, builds and publishes the page to GitHub Pages.
 
 ## A note on use
 

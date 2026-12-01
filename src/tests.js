@@ -1,0 +1,112 @@
+/*TESTS*/
+const TODAY=new Date("2026-12-01T12:00");
+const T_=[];const t=(g,name,input,expect,fn)=>T_.push({g,name,input,expect,fn});
+const chk=(p,d,L)=>()=>letterFor(p,d)===L?[true,L]:[false,letterFor(p,d)];
+const v=(raw,code)=>()=>{const r=validate(raw);return[r.code===code,r.code]};
+// Algorithm
+t("Check letter","Published example","S1234567","D",chk("S","1234567","D"));
+t("Check letter","Remainder 4 on an S number","S6800001","G",chk("S","6800001","G"));
+t("Check letter","All zeros, remainder 0","S0000000","J",chk("S","0000000","J"));
+t("Check letter","All nines","S9999999","C",chk("S","9999999","C"));
+t("Check letter","T adds 4 before dividing","T0000000","G",chk("T","0000000","G"));
+t("Check letter","First T number","T0000001","E",chk("T","0000001","E"));
+t("Check letter","Remainder 10 gives A","T0012345","A",chk("T","0012345","A"));
+t("Check letter","F uses its own letter table","F0000000","X",chk("F","0000000","X"));
+t("Check letter","F, sample digits","F1234567","N",chk("F","1234567","N"));
+t("Check letter","G = F table + 4","G0000000","R",chk("G","0000000","R"));
+t("Check letter","G, sample digits","G1234567","X",chk("G","1234567","X"));
+t("Check letter","M adds 3 (unofficial table)","M0000000","T",chk("M","0000000","T"));
+t("Check letter","M, remainder 10","M1234567","K",chk("M","1234567","K"));
+t("Check letter","M, all nines","M9999999","X",chk("M","9999999","X"));
+// Input handling
+t("Input","Lowercase","s1234567d","valid",v("s1234567d","valid"));
+t("Input","Spaces around","  S1234567D ","valid",v("  S1234567D ","valid"));
+t("Input","Spaces and dashes inside","S 123-4567 D","valid",v("S 123-4567 D","valid"));
+t("Input","Wrong last letter","S1234567A","wrong",v("S1234567A","wrong"));
+t("Input","FIN letter on an S number","S1234567X","series",v("S1234567X","series"));
+t("Input","Only 6 digits","S123456D","format",v("S123456D","format"));
+t("Input","8 digits","S12345678D","format",v("S12345678D","format"));
+t("Input","Letter inside the digits","S12E4567D","format",v("S12E4567D","format"));
+t("Input","Letter O typed for zero","SO000000J","letterO",v("SO000000J","letterO"));
+t("Input","Unknown prefix","X1234567D","prefix",v("X1234567D","prefix"));
+t("Input","Prefix left off","1234567D","noprefix → S",()=>{const r=validate("1234567D");return[r.code==="noprefix"&&r.fits.includes("S"),r.code+" → "+(r.fits||[]).join(",")]});
+t("Input","No last letter","S1234567","noletter → D",()=>{const r=validate("S1234567");return[r.code==="noletter"&&r.expected==="D",r.code+" → "+r.expected]});
+t("Input","Empty","","empty",v("","empty"));
+// Birth year to prefix
+const g=(dob,tail,L,want)=>()=>{const r=guess(dob,tail,L,TODAY);const got=r.err?"error":r.p+r.yy;return[want==="error"?!!r.err:got===want,got]};
+t("Birth year","1967: too early","1967-12-31, 418B","error",g("1967-12-31","418","B","error"));
+t("Birth year","1968: first year that works","1968-01-01, 418B","S68",g("1968-01-01","418","B","S68"));
+t("Birth year","1999: last S year","1999-12-31, 418B","S99",g("1999-12-31","418","B","S99"));
+t("Birth year","2000: first T year","2000-01-01, 418B","T00",g("2000-01-01","418","B","T00"));
+t("Birth year","Leap day","2000-02-29, 418B","T00",g("2000-02-29","418","B","T00"));
+t("Birth year","Not a real date","2001-02-29, 418B","error",g("2001-02-29","418","B","error"));
+t("Birth year","Future date","2027-01-01, 418B","error",g("2027-01-01","418","B","error"));
+t("Birth year","Tail 000 is fine","1990-06-01, 000J","S90",g("1990-06-01","000","J","S90"));
+t("Birth year","Tail too short","1990-06-01, 33J","error",g("1990-06-01","33","J","error"));
+t("Birth year","Tail not digits","1990-06-01, abcJ","error",g("1990-06-01","abc","J","error"));
+t("Birth year","FIN letter for S","1990-06-01, 418K","error",g("1990-06-01","418","K","error"));
+// Properties
+t("Guessing","Every guess checks out","1995-06-21, 418F","all valid",()=>{const r=guess("1995-06-21","418","F",TODAY);const ok=r.hits.length>0&&r.hits.every(h=>validate("S"+h.d.join("")+"F").ok);return[ok,ok?"all valid":"some invalid"]});
+t("Guessing","Guesses and the full list agree","2004-02-29, 560C","match",()=>{const r=guess("2004-02-29","560","C",TODAY);const n=r.all.filter(a=>letterFor("T",a.d.join(""))==="C").length;return[n===r.hits.length,n===r.hits.length?"match":"mismatch"]});
+t("Guessing","Letters split 100 options 9 or 10 each","every year 1968–2026, tail 418","9–10",()=>{let lo=99,hi=0;for(let y=1968;y<=2026;y++){const p=prefixForYear(y);for(const L of TAB[p]){const r=guess(`${y}-06-15`,"418",L,TODAY);lo=Math.min(lo,r.hits.length);hi=Math.max(hi,r.hits.length)}}return[lo>=9&&hi<=10,`${lo}–${hi}`]});
+t("Guessing","Birthday position runs 0 to 1","Jan 1 / Dec 31","0 / ~1",()=>{const a=guess("1990-01-01","418","J",TODAY).frac,b=guess("1990-12-31","418","J",TODAY).frac;return[a===0&&b>0.99&&b<1,`${a.toFixed(2)} / ${b.toFixed(2)}`]});
+// Error detection
+const rnd=(n=>()=>(n=(n*1103515245+12345)%2147483648)/2147483648)(42);
+const sample=Array.from({length:300},()=>Array.from({length:7},()=>Math.floor(rnd()*10)));
+t("Error detection","Any single wrong digit is caught","300 numbers × 7 places × 9 typos","always",()=>{for(const p of Object.keys(TAB))for(const d of sample){const L=calc(p,d).letter;for(let i=0;i<7;i++)for(let k=0;k<10;k++){if(k===d[i])continue;const e=[...d];e[i]=k;if(calc(p,e).letter===L)return[false,"missed "+p+e.join("")]}}return[true,"always"]});
+t("Error detection","Swapping neighbours is caught","300 numbers × 6 swaps","always",()=>{for(const d of sample){const L=calc("S",d).letter;for(let i=0;i<6;i++){if(d[i]===d[i+1])continue;const e=[...d];[e[i],e[i+1]]=[e[i+1],e[i]];if(calc("S",e).letter===L)return[false,"missed"]}}return[true,"always"]});
+t("Error detection","Swapping first and last digit is not caught","S1234567 vs S7234561","same letter",()=>{const a=letterFor("S","1234567"),b=letterFor("S","7234561");return[a===b,a===b?"same letter":"different"]});
+// Last letter
+t("Last letter","Completes a T number","T2600123","J",chk("T","2600123","J"));
+t("Last letter","Completing then checking always passes","500 random digits × 5 prefixes","always valid",()=>{for(const p of Object.keys(TAB))for(let i=0;i<100;i++){const d=String(rint(1e7)).padStart(7,"0");if(!validate(p+d+letterFor(p,d)).ok)return[false,p+d]}return[true,"always valid"]});
+// Generator
+const G=(name,pre,yr,want,fn)=>t("Generator",name,pre+(yr?", "+yr:""),want,()=>{for(let i=0;i<200;i++){const r=generate(pre,yr,TODAY);const bad=fn(r);if(bad)return[false,bad]}return[true,want]});
+G("Every number is valid","any","","200 valid",r=>!validate(r.nric).ok&&r.nric);
+G("Keeps the prefix asked for","G","","all G",r=>r.p!=="G"&&r.nric);
+G("S numbers start 68–99","S","","68–99",r=>(+r.d.slice(0,2)<68)&&r.nric);
+G("T numbers aren't from the future","T","","00–26",r=>(+r.d.slice(0,2)>26)&&r.nric);
+G("Birth year sets prefix and digits","S","1999","S99…",r=>!r.nric.startsWith("S99")&&r.nric);
+G("Birth year 2000 switches to T","S","2000","T00…",r=>!r.nric.startsWith("T00")&&r.nric);
+t("Generator","Year before 1968 is refused","S, 1967","error",()=>{const r=generate("S",1967,TODAY);return[!!r.err,r.err?"error":r.nric]});
+t("Generator","Year on an F number is refused","F, 1990","error",()=>{const r=generate("F",1990,TODAY);return[!!r.err,r.err?"error":r.nric]});
+const B=(name,input,want,o,fn)=>t("Batch",name,input,want,()=>{const r=generateBatch(o,TODAY);if(r.err)return[want==="error",r.err.length>30?"error":r.err];if(want==="error")return[false,"no error"];const bad=fn(r.items);return[!bad,bad||want]});
+B("Makes exactly the count asked","S,T × 37","37",{prefixes:["S","T"],count:37},it=>it.length!==37&&String(it.length));
+B("100 is allowed","S × 100","100",{prefixes:["S"],count:100},it=>it.length!==100&&String(it.length));
+B("No duplicates","S, 1990–1990 × 100","all unique",{prefixes:["S"],yFrom:1990,yTo:1990,count:100},it=>new Set(it.map(x=>x.nric)).size!==it.length&&"duplicates");
+B("Only the types ticked","F,M × 50","F/M only",{prefixes:["F","M"],count:50},it=>it.find(x=>!"FM".includes(x.p))?.nric);
+B("Year range respected","S,T 1995–2003 × 60","95–99, 00–03",{prefixes:["S","T"],yFrom:1995,yTo:2003,count:60},it=>it.find(x=>{const y=+x.d.slice(0,2);return x.p==="S"?y<95:y>3})?.nric);
+B("Range only in T years drops S","S,T 2010–2012 × 20","T only",{prefixes:["S","T"],yFrom:2010,yTo:2012,count:20},it=>it.find(x=>x.p!=="T")?.nric);
+B("Reversed years are swapped","S 1999–1990 × 20","90–99",{prefixes:["S"],yFrom:1999,yTo:1990,count:20},it=>it.find(x=>+x.d.slice(0,2)<90)?.nric);
+B("Invalid only all fail the check","any × 60 invalid","all invalid",{prefixes:["S","T","F","G","M"],validity:"invalid",count:60},it=>it.find(x=>validate(x.nric).ok)?.nric);
+B("Invalid ones keep a real letter for their type","any × 60 invalid","code: wrong",{prefixes:["S","T","F","G","M"],validity:"invalid",count:60},it=>it.find(x=>validate(x.nric).code!=="wrong")?.nric);
+B("Mix has both kinds","S × 60 mix","both",{prefixes:["S"],validity:"mix",count:60},it=>!(it.some(x=>x.valid)&&it.some(x=>!x.valid))&&"one kind only");
+B("Masked format","S × 5 masked","S****123A shape",{prefixes:["S"],format:"masked",count:5},it=>it.find(x=>!/^S\*{4}\d{3}[A-Z]$/.test(x.text))?.text);
+B("Lowercase format","T × 5 lower","lowercase",{prefixes:["T"],format:"lower",count:5},it=>it.find(x=>x.text!==x.nric.toLowerCase())?.text);
+B("No type ticked","none","error",{prefixes:[],count:5},()=>0);
+B("Count 0","S × 0","error",{prefixes:["S"],count:0},()=>0);
+B("Count 101","S × 101","error",{prefixes:["S"],count:101},()=>0);
+B("S only, year 2005","S, 2005","error",{prefixes:["S"],yFrom:2005,yTo:2005,count:3},()=>0);
+B("Year before 1968","S, 1960","error",{prefixes:["S"],yFrom:1960,count:3},()=>0);
+t("Batch","CSV export has a header and a row each","3 items","4 lines",()=>{const r=generateBatch({prefixes:["G"],count:3},TODAY);const n=exportList(r.items,"csv").split("\n").length;return[n===4,n+" lines"]});
+t("Batch","JSON export parses","3 items","array of 3",()=>{const r=generateBatch({prefixes:["G"],count:3},TODAY);const a=JSON.parse(exportList(r.items,"json"));return[a.length===3,"array of "+a.length]});
+const P=(name,input,want,o,fn)=>t("Guess any type",name,input,want,()=>{const r=guessPattern({today:TODAY,...o});if(r.err)return[want==="error","error"];if(want==="error")return[false,"no error"];const bad=fn(r);return[!bad,bad||want]});
+P("F with 2 unknowns","F ??34567 N","9–10 hits",{prefix:"F",pattern:"??34567",letter:"N"},r=>!(r.hits.length>=9&&r.hits.length<=10)&&r.hits.length+" hits");
+P("Every F guess checks out","F ??34567 N","all valid",{prefix:"F",pattern:"??34567",letter:"N"},r=>r.hits.find(h=>!validate("F"+h.d.join("")+"N").ok)?.fill);
+P("Masked G: 4 unknowns","G ????641 Q","~909 of 10000",{prefix:"G",pattern:"????641",letter:"Q"},r=>!(r.total===10000&&r.hits.length>=900&&r.hits.length<=920)&&`${r.hits.length} of ${r.total}`);
+P("One unknown in the last place","M 123456? K","exactly 1 (7)",{prefix:"M",pattern:"123456?",letter:"K"},r=>!(r.hits.length===1&&r.hits[0].fill==="7")&&r.hits.map(h=>h.fill).join(","));
+P("Birth date fills digits 1–2","S ????418 F, born 1995","95??418",{prefix:"S",pattern:"????418",letter:"F",dob:"1995-06-21"},r=>r.pat!=="95??418"&&r.pat);
+P("Birth date + 2 unknowns","S ????418 F, born 1995","9–10 hits",{prefix:"S",pattern:"????418",letter:"F",dob:"1995-06-21"},r=>!(r.hits.length>=9&&r.hits.length<=10)&&r.hits.length+" hits");
+P("Early birthday picks a low number","T ????500 A, born 1 Jan","lowest serial",{prefix:"T",pattern:"????500",letter:"A",dob:"2010-01-01"},r=>{const near=r.all[r.near];const min=Math.min(...r.hits.map(h=>+h.d.slice(2).join("")));return +near.d.slice(2).join("")!==min&&"not lowest"});
+P("* and _ count as unknown","S 9*_1234 J","2 unknowns",{prefix:"S",pattern:"9*_1234",letter:"J"},r=>r.unk.length!==2&&String(r.unk.length));
+P("No unknowns, right letter","S 1234567 D","1 hit",{prefix:"S",pattern:"1234567",letter:"D"},r=>r.hits.length!==1&&r.hits.length+" hits");
+P("No unknowns, wrong letter","S 1234567 A","0 hits",{prefix:"S",pattern:"1234567",letter:"A"},r=>r.hits.length!==0&&r.hits.length+" hits");
+P("Birth date on a FIN","F ????567 N, born 1990","error",{prefix:"F",pattern:"????567",letter:"N",dob:"1990-01-01"},()=>0);
+P("Birth year doesn't match prefix","S ????418 F, born 2005","error",{prefix:"S",pattern:"????418",letter:"F",dob:"2005-01-01"},()=>0);
+P("Digits clash with birth year","S 80??418 F, born 1995","error",{prefix:"S",pattern:"80??418",letter:"F",dob:"1995-06-21"},()=>0);
+P("5 unknowns refused","S ?????18 F","error",{prefix:"S",pattern:"?????18",letter:"F"},()=>0);
+P("Wrong length","S ??418 F","error",{prefix:"S",pattern:"??418",letter:"F"},()=>0);
+P("Bad character","S 12a4567 D","error",{prefix:"S",pattern:"12a4567",letter:"D"},()=>0);
+P("S letter on an F number","F ??34567 A","error",{prefix:"F",pattern:"??34567",letter:"A"},()=>0);
+P("Unknown prefix","Q ??34567 A","error",{prefix:"Q",pattern:"??34567",letter:"A"},()=>0);
+function runTests(){return T_.map(x=>{let pass=false,got;try{[pass,got]=x.fn()}catch(e){got="threw: "+e.message}return{...x,pass,got}})}
+/*END*/

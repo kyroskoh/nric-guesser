@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NRIC Guesser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful but exact, a pocket maths lesson about privacy
+   IDEA: the pink identity card's check letter, worked out like a school sum
+   PICTURE: a 10×10 board of all 100 possible missing digit pairs, matches lit
+   COLOUR and TYPE: card pink ground, Singapore red accent, teal known / yellow guessed tiles; Rubik
+   LAYOUT: name and title, tabs (guess, check, tests), the worked sum, a short why */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbe4e7,#1d1316);--card:light-dark(#fff,#2a1c20);--ink:light-dark(#24161a,#f6e8ea);
+ --mute:light-dark(#7a5d64,#c3a6ad);--line:light-dark(#efc9cf,#4a3237);--red:light-dark(#c8102e,#ff5a6e);
+ --teal:#1fb89a;--okc:light-dark(#0b7d66,#3fd8b5);--yel:#f2d22e;--cell:light-dark(#f8eef0,#33242a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin-bottom:18px}
+.brand i{width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-style:normal;font-size:15px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 12px;font-weight:800;text-wrap:balance}
+p{max-width:66ch;margin:0 0 12px}
+.lead{color:var(--mute);font-size:17px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(16px,3vw,28px);box-shadow:0 10px 30px -18px rgba(120,20,40,.35)}
+.tool{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(18px,3vw,36px);margin-top:20px}
+@media(max-width:760px){.tool{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-weight:500;margin:0 0 6px}
+.f{margin-bottom:16px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--cell);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.err{color:var(--red);font-size:14px;min-height:20px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.tiles{display:flex;gap:clamp(3px,1vw,6px);flex-wrap:nowrap;margin:4px 0 14px}
+.tiles .t{flex:1 1 0;width:auto;max-width:42px}
+.t{width:clamp(30px,8vw,42px);height:clamp(40px,10vw,52px);display:grid;place-items:center;border:2.5px solid var(--ink);border-radius:10px;font-weight:800;font-size:clamp(18px,4vw,24px);color:#1a1a1a}
+.t.k{background:var(--teal)}.t.g{background:var(--yel)}.t.p{background:transparent;color:var(--ink);border-color:transparent}.t.q{background:var(--cell);color:var(--mute);border-style:dashed}.t.l{background:var(--red);color:#fff;border-color:var(--red)}
+.big{font-size:clamp(34px,6vw,56px);font-weight:800;line-height:1;color:var(--red);white-space:nowrap}
+.board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:14px}
+.c{aspect-ratio:1;border:0;border-radius:8px;background:var(--cell);color:var(--mute);font:500 clamp(11px,2.4vw,14px) Rubik,sans-serif;cursor:pointer;padding:0;position:relative}
+.c.m{background:var(--yel);color:#1a1a1a;font-weight:800}
+.c.n{box-shadow:inset 0 0 0 3px var(--red)}
+.c.s{outline:3px solid var(--ink);outline-offset:1px;z-index:1}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.sum{display:grid;grid-template-columns:auto repeat(7,minmax(0,1fr));gap:6px;align-items:center;text-align:center;margin:10px 0 16px}
+.sum .h{text-align:left;font-weight:700;color:var(--mute);font-size:14px}
+.sum .w{font-weight:800}.sum .o{font-weight:800;font-size:clamp(15px,3.6vw,22px)}
+.sum .t{margin:0 auto}
+.steps{margin:0 0 6px;padding-left:1.4em;max-width:70ch}.steps li{margin:0 0 10px;padding-left:4px}.steps li::marker{font-weight:800;color:var(--red)}
+.abc{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;margin:8px 0}
+.abc div{border:2px solid var(--line);border-radius:12px;text-align:center;padding:6px 0;background:var(--card)}
+.abc b{display:block;font-size:clamp(15px,3.4vw,22px)}.abc span{font-size:12px;color:var(--mute)}
+.abc .on{background:var(--red);border-color:var(--ink);color:#fff}.abc .on span{color:#fff}
+.chip{display:inline-block;background:var(--red);color:#fff;border-radius:8px;padding:0 8px;font-weight:800}
+.tabs{display:flex;gap:8px;margin:28px 0 0;flex-wrap:wrap}
+.tab{font:500 16px Rubik,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.btn{font:700 16px Rubik,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--red);color:#fff;cursor:pointer}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.why .card p{margin:0}
+.wc h3{display:flex;align-items:baseline;gap:10px;margin:0 0 4px;font-size:22px}
+.wc h3 b{font-size:34px;color:var(--red);line-height:1}
+.wc .who{font-size:13px;color:var(--mute);margin:0 0 12px}
+.wc .lbl{font-size:13px;font-weight:700;color:var(--mute);margin:10px 0 4px}
+.wts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.wts div{border-radius:10px;background:var(--cell);text-align:center;padding:4px 0;font-weight:800;font-size:17px}
+.wts span{display:block;font-size:11px;font-weight:500;color:var(--mute)}
+.wts .add{background:var(--yel);color:#1a1a1a}.wts .add span{color:#5a4a00}
+.wc .abc div{padding:4px 0;border-radius:10px}.wc .abc b{font-size:17px}
+.ok{color:var(--okc);font-weight:800}.bad{color:var(--red);font-weight:800}
+.note{font-size:13px;color:var(--mute)}
+.series{display:grid;gap:6px;margin-top:14px}
+.series div{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:10px;background:var(--cell);font-size:14px}
+.series div b{font-size:18px;width:1.2em;flex:none}
+.series .on{background:var(--red);color:#fff}
+.tests{grid-template-columns:minmax(0,1fr)}
+.tsum{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:500;padding:6px 8px;border-bottom:2px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.code{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+tr.grp td{background:var(--cell);font-weight:800;padding-top:10px}
+.pass{color:var(--okc);font-weight:800;white-space:nowrap}.fail{color:var(--red);font-weight:800;white-space:nowrap}
+.filter{display:flex;gap:8px;flex-wrap:wrap}
+.pre{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.pre button{font:500 14px Rubik,sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--cell);color:var(--ink);cursor:pointer}
+.pre button:hover{border-color:var(--red)}
+.pre .rnd{border-color:var(--red);color:var(--red)}
+.answer{font-size:clamp(64px,12vw,120px);font-weight:800;line-height:1;color:var(--red)}
+.qbtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin:14px 0}
+.qbtns button{font:800 20px Rubik,sans-serif;min-height:52px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.qbtns button.right{background:var(--teal);color:#1a1a1a}.qbtns button.wrong{background:var(--red);color:#fff;border-color:var(--red)}
+.qbtns button:disabled{cursor:default}
+.gen{display:grid;gap:6px;margin-top:12px}
+.gen>div{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--cell)}
+.gen .num{flex:1 1 auto;display:flex;flex-direction:column;gap:2px}
+.gen .num b{font-size:18px;letter-spacing:.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.gen small{font-size:13px;line-height:1.35;color:var(--mute)}
+.gen .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;margin-right:6px;vertical-align:1px}
+.gen .tag.v{background:var(--teal);color:#1a1a1a}.gen .tag.x{background:var(--red);color:#fff}
+.gen button{flex:none;white-space:nowrap;font:500 14px Rubik,sans-serif;min-height:40px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.dgs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:420px}
+.dgs input{text-align:center;font-weight:800;font-size:22px;padding:0;min-height:52px;border-color:var(--ink)}
+.dgs input:placeholder-shown{border-style:dashed;border-color:var(--line)}
+.dgs input::placeholder{color:var(--mute);font-weight:500}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{font:700 15px Rubik,sans-serif;min-height:42px;min-width:46px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--cell);color:var(--ink);cursor:pointer}
+.opts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gtop{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:4px}
+.gtop h2{margin:0}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.c.m{animation:pop .35s ease both}@keyframes pop{from{transform:scale(.6)}}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack tr.grp td{padding-inline-start:0}.stack tr.grp td::before{content:none}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<section class="band">
+ <div class="brand"><i>IC</i>NRIC Guesser</div>
+ <h1>Four characters left. How many guesses?</h1>
+ <p class="lead">A masked NRIC or FIN like <b>S****418F</b> feels safe. But the check letter rules out 10 of every 11 guesses, and for Singapore-born citizens the birth year fills in two more digits. Use the presets, or your own number. Everything runs on this page; nothing is sent anywhere.</p>
+
+ <div class="tabs" role="tablist">
+  <button class="tab" role="tab" data-t="G" aria-selected="true">Guess the rest</button>
+  <button class="tab" role="tab" data-t="L" aria-selected="false">Last letter</button>
+  <button class="tab" role="tab" data-t="C" aria-selected="false">Check</button>
+  <button class="tab" role="tab" data-t="N" aria-selected="false">Generate</button>
+  <button class="tab" role="tab" data-t="T" aria-selected="false">Test cases <span id="tBadge"></span></button>
+ </div>
+
+ <div id="paneG" class="tool">
+  <div class="card">
+   <div class="pre" id="preG"></div>
+   <div class="f"><label>Type</label><div class="opts" id="gType" role="group" aria-label="Type"></div><div class="hint" id="gTypeHint"></div></div>
+   <div class="f">
+    <div><label for="gd0">7 digits</label><div class="dgs" id="gBoxes"></div><div class="hint">Leave a box empty for an unknown digit. <a href="#" id="gClear">Clear all</a></div></div>
+   </div>
+   <div class="f" style="max-width:140px"><label for="letter">Letter</label><select id="letter"></select></div>
+   <div id="gDobWrap">
+    <div class="f"><label for="dob">Birth date (optional)</label><input id="dob" type="date" min="1968-01-01" value="1995-06-21"><div class="hint">Singapore-born since 1968: fills digits 1–2 and picks S or T. <a href="#" id="dobClear">Clear</a></div></div>
+    <div class="f" id="birthsWrap"><label for="births">Babies registered that year</label><input id="births" type="number" min="10" max="99" value="40"><div class="hint">In thousands. A rough guess, only used to mark the likeliest match.</div></div>
+   </div>
+   <div class="err" id="err" role="status"></div>
+  </div>
+  <div class="card">
+   <div class="tiles" id="mask"></div>
+   <div><span class="big" id="count">–</span> <span id="countTxt"></span></div>
+   <div class="board" id="board" aria-label="Possible fillings for the unknown digits"></div>
+   <div class="note" id="more" style="margin-top:8px"></div>
+   <div class="legend" id="legend"><span><i style="background:var(--yel)"></i>Gives your letter</span><span id="legNear"><i style="box-shadow:inset 0 0 0 3px var(--red)"></i>Closest to the birthday</span><span>Tap any cell to see its sum</span></div>
+  </div>
+ </div>
+
+ <div id="paneC" class="tool" hidden>
+  <div class="card">
+   <div class="f"><label for="full">Full NRIC or FIN</label><input id="full" maxlength="16" value="S1234567D" autocomplete="off" spellcheck="false" style="text-transform:uppercase"><div class="hint">S, T, F, G or M, seven digits, a letter. Spaces, dashes and lowercase are fine.</div></div>
+   <div id="verdict" style="font-size:18px" role="status"></div>
+   <div class="series" id="series"></div>
+   <p class="note" style="margin:14px 0 6px">Presets, including some broken ones:</p><div class="pre" id="tries"></div>
+  </div>
+  <div class="card"><div id="workC"></div></div>
+ </div>
+
+ <div id="paneL" class="tool" hidden>
+  <div class="card">
+   <div class="pre" id="preL"></div>
+   <div class="row f">
+    <div style="flex:0 0 96px"><label for="lp">Prefix</label><select id="lp"><option>S</option><option selected>T</option><option>F</option><option>G</option><option>M</option></select></div>
+    <div><label for="ld">7 digits</label><input id="ld" inputmode="numeric" maxlength="7" placeholder="e.g. 1234567" autocomplete="off"></div>
+   </div>
+   <div class="err" id="lerr" role="status"></div>
+   <div class="answer" id="lAns" aria-live="polite">–</div>
+   <div id="lFull" style="font-weight:800;font-size:20px;margin-top:6px"></div>
+  </div>
+  <div class="card"><h2>How it's worked out</h2><div id="lWork"></div></div>
+  <div class="card" style="grid-column:1/-1">
+   <h2>Your turn: guess the letter</h2>
+   <p class="lead" style="margin-bottom:4px">A random number, minus its last letter. Do the sum in your head, or just guess. <span id="qScore"></span></p>
+   <div class="tiles" id="qTiles" style="margin-top:12px"></div>
+   <div class="qbtns" id="qBtns"></div>
+   <div id="qMsg" style="font-size:18px;min-height:28px" role="status"></div>
+   <div id="qWork"></div>
+   <div class="row" style="margin-top:8px;max-width:420px"><button class="btn ghost" id="qShow">Show answer</button><button class="btn" id="qNext">Next number</button></div>
+  </div>
+ </div>
+
+ <div id="paneN" class="tool" hidden>
+  <div class="card">
+   <div class="pre" id="preN"></div>
+   <div class="f"><label>Types</label><div class="opts" id="nTypes" role="group" aria-label="Types"></div><div class="hint" id="nTypeHint"></div></div>
+   <div class="f"><label>Birth year range (S and T only)</label><div class="row"><input id="nFrom" inputmode="numeric" maxlength="4" placeholder="From, e.g. 1990" aria-label="From year"><input id="nTo" inputmode="numeric" maxlength="4" placeholder="To" aria-label="To year"></div><div class="hint">Leave empty for any year.</div></div>
+   <div class="f"><label for="nCount">How many</label><div class="row"><input id="nCount" type="number" min="1" max="100" value="5" style="flex:0 0 96px"><div class="opts" id="nQuick"></div></div></div>
+   <div class="f"><label>Validity</label><div class="opts" id="nValid"></div><div class="hint">Invalid numbers have a wrong last letter, handy for testing validators.</div></div>
+   <div class="f"><label>Format</label><div class="opts" id="nFmt"></div></div>
+   <div class="f"><label for="nAs">Copy as</label><select id="nAs"><option value="lines">One per line</option><option value="comma">Comma separated</option><option value="json">JSON array</option><option value="csv">CSV with type and validity</option></select></div>
+   <div class="row"><button class="btn" id="nGo">Generate</button><button class="btn ghost" id="nCopy">Copy all</button></div>
+   <div class="err" id="nerr" role="status" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+   <div class="gtop"><h2>Generated numbers</h2><span class="note" id="nStat"></span></div>
+   <div class="gen" id="nList"></div>
+   <p class="note" style="margin-top:12px">For testing forms and validators. These are random, so a valid one may happen to belong to a real person. Don't use them as anyone's identity.</p>
+  </div>
+ </div>
+
+ <div id="paneT" class="tool tests" hidden>
+  <div class="card">
+   <div class="tsum"><span class="big" id="tScore">–</span><span id="tTxt"></span><button class="btn" id="tRun">Run again</button></div>
+   <div class="filter" id="tFilter"></div>
+   <div class="scroll" style="margin-top:12px"><table class="stack" id="tTable"><thead><tr><th>Case</th><th>Input</th><th>Expected</th><th>Got</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+   <p class="note" style="margin-top:12px">These run in your browser every time the page loads. Numbers used here are made-up test values, not real people's.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="workWrap" style="padding-top:0">
+ <div class="card"><h2 id="workTitle">The sum</h2><div id="work"></div></div>
+</section>
+
+<section class="band">
+ <h2>Why so few?</h2>
+ <div class="why">
+  <div class="card"><p><b>Your birth year is digits 1–2.</b> Since 1968, Singapore-born NRICs start with the year of birth: S for 1968–1999, T from 2000. So a birthday gives away two digits for free.</p></div>
+  <div class="card"><p><b>The letter is a checksum.</b> Each digit is multiplied by a fixed weight (2, 7, 6, 5, 4, 3, 2). T and G add 4, M adds 3. The remainder after dividing by 11 picks one of 11 letters.</p></div>
+  <div class="card"><p><b>So 100 becomes 9 or 10.</b> Two hidden digits make 100 options, and each letter gets 9 or 10 of them. Numbers are also issued roughly in order through the year, which narrows it more.</p></div>
+ </div>
+ <h2 style="margin-top:32px">Weights and letters by prefix</h2>
+ <p class="lead">All five prefixes use the same seven weights. What changes is the number added to the total, and the letter each remainder points to.</p>
+ <div class="why" id="wTable"></div>
+ <p class="note" style="margin-top:16px">Only try your own number. Doesn't apply to people born before 1968 or born abroad, whose numbers don't start with the birth year. The "closest" marker assumes numbers run evenly through the year, which is only an approximation. The Generate tab's numbers are random and only meant for testing. The M-series letter table isn't published and comes from community reverse-engineering.</p>
+</section>
+
+<script>
+{
+/*@CORE@*/
+/*@TESTS@*/
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+
+
+const grp=p=>p==="S"||p==="T"?"S/T":p==="M"?"M":"F/G";
+function work(p,d,kind,target){
+ const c=calc(p,d);
+ const offTxt=OFF[p]?` + ${OFF[p]} (for ${p})`:"";
+ const hit=target==null||c.letter===target;
+ return `<div class="sum">
+  <div class="h">Digit</div>${d.map((x,i)=>`<div class="t ${kind?kind[i]:"g"}">${x}</div>`).join("")}
+  <div class="h">Times</div>${W.map(w=>`<div class="w">×${w}</div>`).join("")}
+  <div class="h">Makes</div>${c.prod.map(x=>`<div class="o">${x}</div>`).join("")}
+ </div>
+ <ol class="steps">
+  <li><b>Read the prefix.</b> ${p} = ${SERIES[p].replace(/ \(.*\)/,"")}. ${p} numbers use the ${grp(p)} letter table${OFF[p]?` and add ${OFF[p]} to the total`:" and add nothing extra"}.</li>
+  <li><b>Multiply each digit by its weight.</b> The weights are always 2, 7, 6, 5, 4, 3, 2: ${d.map((x,i)=>`${x} × ${W[i]} = ${c.prod[i]}`).join(", ")}.</li>
+  <li><b>Add the results.</b> ${c.prod.join(" + ")} = <b>${c.s-OFF[p]}</b>.</li>
+  <li><b>${OFF[p]?`Add ${OFF[p]} for ${p}.`:`No extra for ${p}.`}</b> ${OFF[p]?`${c.s-OFF[p]} + ${OFF[p]} = <b>${c.s}</b>.`:`The total stays <b>${c.s}</b>.`}</li>
+  <li><b>Divide by 11 and keep the remainder.</b> 11 × ${Math.floor(c.s/11)} = ${11*Math.floor(c.s/11)}, and ${c.s} − ${11*Math.floor(c.s/11)} = <span class="chip">${c.r}</span>. Only the remainder matters, so it's always 0 to 10.</li>
+  <li><b>Look up remainder ${c.r}</b> in the ${p} table below (position 0 is ${TAB[p][0]}, position 10 is ${TAB[p][10]}). It lands on <b>${c.letter}</b>, so the full number is <b>${p}${d.join("")}${c.letter}</b>.${target!=null?(hit?` <span class="ok">Matches ${esc(target)}.</span>`:` <span class="bad">Not ${esc(target)}, so this one's ruled out.</span>`):""}</li>
+ </ol>
+ <div class="abc">${[...TAB[p]].map((l,i)=>`<div class="${i===c.r?"on":""}"><b>${l}</b><span>${i}</span></div>`).join("")}</div>`;
+}
+
+const PRE_G=[
+ {n:"Masked S****418F",p:"S",pat:"????418",L:"F",dob:""},
+ {n:"Same, with birth date",p:"S",pat:"????418",L:"F",dob:"1995-06-21"},
+ {n:"Y2K baby",p:"T",pat:"????027",L:"A",dob:"2000-01-01"},
+ {n:"Foreigner F",p:"F",pat:"??34567",L:"N",dob:""},
+ {n:"Masked G FIN",p:"G",pat:"????641",L:"Q",dob:""},
+ {n:"M FIN, 1 missing",p:"M",pat:"123456?",L:"K",dob:""}];
+let gP="S";
+$("gBoxes").innerHTML=Array.from({length:7},(_,i)=>`<input id="gd${i}" data-i="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="?" autocomplete="off" aria-label="Digit ${i+1}">`).join("");
+const box=i=>$("gd"+i);
+const getPat=()=>Array.from({length:7},(_,i)=>box(i).value||"?").join("");
+function setPat(p){[...p].forEach((c,i)=>{box(i).value=/\d/.test(c)?c:"";box(i).dataset.prev=box(i).value})}
+let dobNote=false;
+const syncPrev=()=>{for(let i=0;i<7;i++)box(i).dataset.prev=box(i).value};
+$("gBoxes").addEventListener("input",e=>{const el=e.target,i=+el.dataset.i;const ds=el.value.replace(/\D/g,""),prev=el.dataset.prev||"";
+ const pasted=e.inputType==="insertFromPaste"||ds.length>2||(ds.length>1&&!prev);
+ if(pasted){[...ds].slice(0,7-i).forEach((c,j)=>box(i+j).value=c);box(Math.min(6,i+ds.length)).focus()}
+ else{let v=ds;if(ds.length>1){const typed=e.data&&/\d/.test(e.data)?e.data.replace(/\D/g,"").slice(-1):"";v=typed||(ds[0]===prev?ds.slice(-1):ds[0])}
+  el.value=v;if(v&&i<6)box(i+1).focus()}
+ if(i<2&&$("dob").value){const yy=$("dob").value.slice(2,4);if(box(0).value+box(1).value!==yy){$("dob").value="";dobNote=true}}
+ syncPrev();sel=null;run()});
+$("gBoxes").addEventListener("keydown",e=>{const i=+e.target.dataset.i;
+ if(e.key==="Backspace"&&!e.target.value&&i>0){e.preventDefault();box(i-1).value="";box(i-1).dataset.prev="";box(i-1).focus();sel=null;run()}
+ else if(e.key==="ArrowLeft"&&i>0)box(i-1).focus();else if(e.key==="ArrowRight"&&i<6)box(i+1).focus()});
+$("gBoxes").addEventListener("focusin",e=>{if(e.target.select)e.target.select()});
+$("gClear").addEventListener("click",e=>{e.preventDefault();setPat("???????");box(0).focus();sel=null;run()});
+$("preG").innerHTML=PRE_G.map((x,i)=>`<button data-i="${i}">${x.n}</button>`).join("")+`<button class="rnd" data-i="r">Random</button>`;
+function setLetters(keep){const cur=keep||$("letter").value;$("letter").innerHTML=[...TAB[gP]].sort().map(l=>`<option${l===cur?" selected":""}>${l}</option>`).join("")}
+function drawType(){
+ $("gType").innerHTML=Object.keys(TAB).map(k=>`<button data-v="${k}" aria-pressed="${k===gP}">${k}</button>`).join("");
+ $("gTypeHint").textContent=SERIES[gP];
+ $("gDobWrap").hidden=!(gP==="S"||gP==="T");
+}
+$("gType").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;gP=b.dataset.v;
+ if(gP!=="S"&&gP!=="T")$("dob").value="";else if($("dob").value){const y=+$("dob").value.slice(0,4);if(prefixForYear(y)&&prefixForYear(y)!==gP)$("dob").value=""}
+ setLetters();drawType();sel=null;run()});
+$("preG").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;let x=PRE_G[b.dataset.i];
+ if(b.dataset.i==="r"){const r=generate("any");const k=1+rint(4);const pos=new Set();while(pos.size<k)pos.add(rint(7));
+  x={p:r.p,pat:[...r.d].map((c,i)=>pos.has(i)?"?":c).join(""),L:r.nric[8],dob:""}}
+ gP=x.p;setPat(x.pat);$("dob").value=x.dob;setLetters(x.L);drawType();sel=null;run()});
+$("dobClear").addEventListener("click",e=>{e.preventDefault();$("dob").value="";sel=null;run()});
+$("dob").addEventListener("input",()=>{const y=+$("dob").value.slice(0,4);const w=prefixForYear(y);if(w&&w!==gP){gP=w;setLetters();drawType()}
+ if(w&&y<=new Date().getFullYear()){const yy=String(y%100).padStart(2,"0");box(0).value=yy[0];box(1).value=yy[1];box(0).dataset.prev=yy[0];box(1).dataset.prev=yy[1]}});
+let sel=null,state=null;
+function run(){
+ const dob=(gP==="S"||gP==="T")?$("dob").value:"";
+ const r=guessPattern({prefix:gP,pattern:getPat(),letter:$("letter").value,dob,births:$("births").value});
+ $("err").textContent=r.err||(dobNote?"Birth date cleared, since digits 1–2 no longer match it.":"");dobNote=false;$("birthsWrap").hidden=!dob;
+ if(r.err){state=null;$("count").textContent="–";$("countTxt").textContent="";$("board").innerHTML="";$("more").textContent="";$("mask").innerHTML="";$("work").innerHTML="";$("workTitle").textContent="The sum";return}
+ state=r;
+ $("mask").innerHTML=`<div class="t p">${r.p}</div>`+[...r.pat].map((c,i)=>c==="?"?`<div class="t q">?</div>`:`<div class="t k">${c}</div>`).join("")+`<div class="t l">${esc(r.L)}</div>`;
+ $("count").textContent=`${r.hits.length} of ${r.total.toLocaleString()}`;
+ $("countTxt").textContent=r.unk.length?`options land on ${r.L}`:(r.hits.length?"Nothing hidden, and it checks out.":"Nothing hidden, and the letter is wrong.");
+ $("legNear").hidden=r.near==null;
+ if(sel==null||!r.all[sel]||!r.all[sel].ok)sel=r.near??(r.hits[0]?.n??0);
+ const k=r.unk.length,lab=a=>a.fill||"✓";
+ let list=k<=2?r.all:r.hits,extra=0;
+ if(k>2&&list.length>120){extra=list.length-120;list=list.slice(0,120)}
+ $("board").style.gridTemplateColumns=k===0?"repeat(1,minmax(0,120px))":k<=2?"repeat(10,minmax(0,1fr))":"repeat(auto-fill,minmax(64px,1fr))";
+ $("board").innerHTML=list.map(a=>`<button class="c${a.ok?" m":""}${a.n===r.near?" n":""}${a.n===sel?" s":""}"${k>2?' style="aspect-ratio:auto;min-height:40px"':""} data-n="${a.n}" aria-label="${lab(a)}${a.ok?", matches":""}">${lab(a)}</button>`).join("");
+ $("more").textContent=k>2?`Showing ${k>2?"only matches":""}${extra?`: first 120, plus ${extra.toLocaleString()} more`:""}. Positions ${r.unk.map(i=>i+1).join(", ")} are unknown, filled in that order.`:k?`Each cell fills position${k>1?"s":""} ${r.unk.map(i=>i+1).join(" and ")}.`:"";
+ drawWork();
+}
+function drawWork(){
+ if(!state||sel==null||!state.all[sel])return;
+ const a=state.all[sel];
+ $("workTitle").textContent=`Try ${state.p}${a.d.join("")}${state.L}`;
+ const kind=[...state.pat].map((c,i)=>c==="?"?"g":"k");
+ $("work").innerHTML=work(state.p,a.d,kind,state.L);
+}
+$("board").addEventListener("click",e=>{const b=e.target.closest(".c");if(!b)return;sel=+b.dataset.n;
+ for(const c of $("board").children)c.classList.toggle("s",+c.dataset.n===sel);drawWork()});
+for(const id of["dob","letter","births"])$(id).addEventListener("input",()=>{sel=null;run()});
+setLetters("F");drawType();setPat("95??418");
+
+const TRIES=["S1234567D","t0000001e","G1234567X","M1234567K","S1234567X","SO000000J","1234567D","S123456D"];
+$("tries").innerHTML=TRIES.map(x=>`<button data-v="${x}">${x}</button>`).join("");
+$("tries").addEventListener("click",e=>{const a=e.target.closest("button");if(!a)return;$("full").value=a.dataset.v;check()});
+function check(){
+ const r=validate($("full").value),v=clean($("full").value);
+ const p=TAB[v[0]]?v[0]:null;
+ $("verdict").innerHTML=`<span class="${r.ok?"ok":"bad"}">${r.ok?"Valid.":"Not valid."}</span> ${esc(r.ok?v+" checks out.":r.msg)}`;
+ $("series").innerHTML=Object.keys(SERIES).map(k=>`<div class="${k===p?"on":""}"><b>${k}</b><span>${SERIES[k]}</span></div>`).join("");
+ const d=p&&/^\d{7}/.test(v.slice(1))?[...v.slice(1,8)].map(Number):null;
+ $("workC").innerHTML=d?work(p,d,null,v.length===9?v[8]:null):`<p class="note">The sum appears once there's a prefix and seven digits.</p>`;
+}
+$("full").addEventListener("input",check);
+
+$("preL").innerHTML=`<button class="rnd" data-v="r">Random number</button>`;
+$("preL").addEventListener("click",e=>{if(!e.target.closest("button"))return;const v=generate("any").nric;$("lp").value=v[0];$("ld").value=v.slice(1,8);last()});
+function last(){
+ const p=$("lp").value,d=$("ld").value.replace(/\D/g,"");
+ if(d.length!==7){$("lerr").textContent=d.length?`${7-d.length} more digit${7-d.length>1?"s":""} to go.`:"Type 7 digits.";$("lAns").textContent="–";$("lFull").textContent="";$("lWork").innerHTML="";return}
+ $("lerr").textContent="";const L=letterFor(p,d);
+ $("lAns").textContent=L;$("lFull").textContent=p+d+L;
+ $("lWork").innerHTML=work(p,[...d].map(Number),null,null);
+}
+for(const id of["lp","ld"])$(id).addEventListener("input",last);
+
+let q=null,qs={right:0,total:0,streak:0,shown:0};
+function quiz(){
+ q=generate("any");
+ $("qTiles").innerHTML=`<div class="t p">${q.p}</div>`+[...q.d].map(x=>`<div class="t g">${x}</div>`).join("")+`<div class="t q">?</div>`;
+ $("qBtns").innerHTML=[...TAB[q.p]].sort().map(l=>`<button data-l="${l}">${l}</button>`).join("");
+ $("qMsg").textContent="";$("qWork").innerHTML="";$("qShow").disabled=false;$("qShow").style.opacity="";
+}
+function qReveal(pick){
+ if(!q||q.done)return;q.done=true;const ans=q.nric[8];
+ if(pick!=null){const ok=pick===ans;qs.total++;if(ok){qs.right++;qs.streak++}else qs.streak=0;
+  $("qMsg").innerHTML=ok?`<span class="ok">Right!</span> It's ${ans}.`:`<span class="bad">Not quite.</span> It's ${ans}.`}
+ else{qs.shown++;qs.streak=0;$("qMsg").innerHTML=`The answer is <b>${ans}</b>. Here's how:`}
+ for(const x of $("qBtns").children){x.disabled=true;if(x.dataset.l===ans)x.classList.add("right");else if(x.dataset.l===pick)x.classList.add("wrong")}
+ const last=$("qTiles").lastElementChild;last.className="t l";last.textContent=ans;
+ $("qWork").innerHTML=work(q.p,[...q.d].map(Number),null,null);
+ $("qShow").disabled=true;$("qShow").style.opacity=.5;
+ $("qScore").textContent=`Score ${qs.right}/${qs.total}${qs.streak>1?`, streak ${qs.streak}`:""}${qs.shown?`, ${qs.shown} shown`:""}.`;
+}
+$("qBtns").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;qReveal(b.dataset.l)});
+$("qShow").addEventListener("click",()=>qReveal(null));
+$("qNext").addEventListener("click",quiz);
+
+const nOpt={types:new Set(["S","T"]),valid:"valid",fmt:"plain"};let genItems=[];
+const LBL={S:"S",T:"T",F:"F",G:"G",M:"M"};
+function optRow(el,items,isOn,onTap){el.innerHTML=items.map(([v,l])=>`<button data-v="${v}" aria-pressed="${isOn(v)}">${l}</button>`).join("");el.onclick=e=>{const b=e.target.closest("button");if(!b)return;onTap(b.dataset.v);optRow(el,items,isOn,onTap)}}
+function drawOpts(){
+ optRow($("nTypes"),Object.keys(SERIES).map(k=>[k,k]),v=>nOpt.types.has(v),v=>{nOpt.types.has(v)?nOpt.types.delete(v):nOpt.types.add(v);typeHint()});
+ optRow($("nQuick"),[1,5,10,20,50,100].map(n=>[n,n]),v=>+$("nCount").value===+v,v=>{$("nCount").value=v});
+ optRow($("nValid"),[["valid","Valid"],["invalid","Invalid"],["mix","Mix"]],v=>nOpt.valid===v,v=>{nOpt.valid=v});
+ optRow($("nFmt"),[["plain","S1234567D"],["lower","s1234567d"],["spaced","S 1234567 D"],["masked","S****567D"]],v=>nOpt.fmt===v,v=>{nOpt.fmt=v});
+ typeHint();
+}
+function typeHint(){$("nTypeHint").textContent=[...nOpt.types].sort().map(k=>`${k}: ${SERIES[k]}`).join(". ")||"Pick at least one."}
+$("nCount").addEventListener("input",()=>drawOpts());
+const PRE_N=[{n:"5 citizens",types:["S","T"],from:"",to:"",count:5,valid:"valid",fmt:"plain"},{n:"Born in the 90s",types:["S"],from:"1990",to:"1999",count:10,valid:"valid",fmt:"plain"},{n:"Gen Alpha",types:["T"],from:"2010",to:"",count:10,valid:"valid",fmt:"plain"},{n:"Foreigners",types:["F","G","M"],from:"",to:"",count:10,valid:"valid",fmt:"plain"},{n:"Validator test set",types:["S","T","F","G","M"],from:"",to:"",count:20,valid:"mix",fmt:"plain"},{n:"Masked list",types:["S","T"],from:"",to:"",count:10,valid:"valid",fmt:"masked"}];
+$("preN").innerHTML=PRE_N.map((x,i)=>`<button data-i="${i}">${x.n}</button>`).join("");
+$("preN").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const x=PRE_N[b.dataset.i];
+ nOpt.types=new Set(x.types);nOpt.valid=x.valid;nOpt.fmt=x.fmt;$("nFrom").value=x.from;$("nTo").value=x.to;$("nCount").value=x.count;drawOpts();gen()});
+function gen(){
+ const r=generateBatch({prefixes:[...nOpt.types],yFrom:$("nFrom").value.trim(),yTo:$("nTo").value.trim(),count:$("nCount").value,validity:nOpt.valid,format:nOpt.fmt});
+ if(r.err){$("nerr").textContent=r.err;return}
+ $("nerr").textContent="";genItems=r.items;
+ const v=r.items.filter(x=>x.valid).length;
+ $("nStat").textContent=`${r.items.length} made, ${v} valid${v<r.items.length?`, ${r.items.length-v} invalid`:""}`;
+ $("nList").innerHTML=r.items.map(x=>`<div><span class="num"><b>${esc(x.text)}</b><small><span class="tag ${x.valid?"v":"x"}">${x.valid?"Valid":"Invalid"}</span>${SERIES[x.p]}</small></span><button data-v="${x.nric}">Check</button></div>`).join("");
+}
+$("nGo").addEventListener("click",gen);
+$("nCopy").addEventListener("click",async()=>{if(!genItems.length)return;try{await navigator.clipboard.writeText(exportList(genItems,$("nAs").value));$("nerr").textContent="Copied."}catch{$("nerr").textContent="Couldn't copy here. Select the numbers and copy them by hand."}});
+drawOpts();
+$("nList").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$("full").value=b.dataset.v;document.querySelector('[data-t="C"]').click()});
+
+let filt="All";
+function drawTests(){
+ const res=runTests(),pass=res.filter(x=>x.pass).length;
+ $("tScore").textContent=`${pass}/${res.length}`;
+ $("tTxt").innerHTML=pass===res.length?`<span class="ok">All passing</span>`:`<span class="bad">${res.length-pass} failing</span>`;
+ $("tBadge").textContent=`${pass}/${res.length}`;
+ const groups=["All",...new Set(res.map(x=>x.g))];
+ $("tFilter").innerHTML=groups.map(g=>`<button class="tab" data-g="${esc(g)}" aria-selected="${g===filt}">${esc(g)}</button>`).join("");
+ let last="",rows="";
+ for(const x of res){if(filt!=="All"&&x.g!==filt)continue;
+  if(x.g!==last){rows+=`<tr class="grp"><td colspan="5">${esc(x.g)}</td></tr>`;last=x.g}
+  rows+=`<tr><td>${esc(x.name)}</td><td class="code">${esc(x.input===""?"(empty)":x.input)}</td><td class="code">${esc(x.expect)}</td><td class="code">${esc(x.got)}</td><td class="${x.pass?"pass":"fail"}">${x.pass?"Pass":"Fail"}</td></tr>`}
+ $("tTable").tBodies[0].innerHTML=rows;
+}
+$("tFilter").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;filt=b.dataset.g;drawTests()});
+$("tRun").addEventListener("click",drawTests);
+
+for(const b of document.querySelectorAll(".tabs .tab"))b.addEventListener("click",()=>{
+ const k=b.dataset.t;
+ for(const x of document.querySelectorAll(".tabs .tab"))x.setAttribute("aria-selected",x===b);
+ for(const t of["G","L","C","N","T"])$("pane"+t).hidden=t!==k;
+ $("workWrap").hidden=k!=="G";
+ if(k==="C")check();if(k==="T")drawTests();if(k==="L")last();
+});
+
+$("wTable").innerHTML=Object.keys(TAB).map(p=>`<div class="card wc"><h3><b>${p}</b>${p==="S"||p==="T"?"NRIC":"FIN"}</h3><p class="who">${SERIES[p]}</p>
+ <div class="lbl">Weights for digits 1–7, then added</div>
+ <div class="wts">${W.map((w,i)=>`<div><span>d${i+1}</span>×${w}</div>`).join("")}<div class="add"><span>add</span>+${OFF[p]}</div></div>
+ <div class="lbl">Remainder → letter</div>
+ <div class="abc">${[...TAB[p]].map((l,i)=>`<div><b>${l}</b><span>${i}</span></div>`).join("")}</div></div>`).join("");
+run();check();$("preL").querySelector("button").click();quiz();gen();drawTests();
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').tHead.rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</body>
+</html>

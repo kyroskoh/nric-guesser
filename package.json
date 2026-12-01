@@ -2,6 +2,8 @@
   "name": "nric-guesser",
   "version": "1.0.0",
   "description": "Shows how few guesses a masked Singapore NRIC or FIN really needs, with a check-letter calculator, checker, generator and quiz.",
+  "license": "MIT",
+  "author": "Kyros Koh (https://github.com/kyroskoh)",
   "private": true,
   "scripts": {
     "build": "node build.js",

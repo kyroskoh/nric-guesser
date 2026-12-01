@@ -119,6 +119,10 @@ tr.grp td{background:var(--cell);font-weight:800;padding-top:10px}
 .gtop{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:4px}
 .gtop h2{margin:0}
 .btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.foot{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:20px;padding-bottom:32px;font-size:15px;color:var(--mute)}
+.foot a{color:var(--ink);font-weight:700;text-decoration:none;border-bottom:2px solid var(--red)}
+.foot a:hover{color:var(--red)}
+.foot .heart{color:var(--red);vertical-align:-2px;margin:0 2px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:no-preference){.c.m{animation:pop .35s ease both}@keyframes pop{from{transform:scale(.6)}}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack tr.grp td{padding-inline-start:0}.stack tr.grp td::before{content:none}.stack td:empty{display:none}}
@@ -243,6 +247,11 @@ tr.grp td{background:var(--cell);font-weight:800;padding-top:10px}
  <div class="why" id="wTable"></div>
  <p class="note" style="margin-top:16px">Only try your own number. Doesn't apply to people born before 1968 or born abroad, whose numbers don't start with the birth year. The "closest" marker assumes numbers run evenly through the year, which is only an approximation. The Generate tab's numbers are random and only meant for testing. The M-series letter table isn't published and comes from community reverse-engineering.</p>
 </section>
+
+<footer class="band foot">
+ <span>Made with <svg class="heart" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="love"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.4 2.5h1.6c.8-1.4 2.3-2.5 4.4-2.5 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg> by <a href="https://github.com/kyroskoh">Kyros Koh</a></span>
+ <span><a href="https://github.com/kyroskoh/nric-guesser">Source on GitHub</a></span>
+</footer>
 
 <script>
 {
